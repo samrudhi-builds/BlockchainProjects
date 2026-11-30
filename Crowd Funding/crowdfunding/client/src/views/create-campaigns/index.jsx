@@ -1,191 +1,85 @@
-import MainCard from "ui-component/cards/MainCard";
-import { useNavigate } from "react-router-dom";
-import { Box, Grid, Button, CircularProgress, TextField, Typography } from "@mui/material";
-import { useAddress, useContractWrite, useStorageUpload } from "@thirdweb-dev/react";
-import { ethers } from "ethers";
-import useCrowdFundingContract from "hooks/useCrowdFundingContracts";
-import moment from 'moment';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material';
+import { useAddress, useChainId, useContractWrite, useStorageUpload } from '@thirdweb-dev/react';
 import { FileUploader } from 'react-drag-drop-files';
-import { useState } from "react";
+import MainCard from 'ui-component/cards/MainCard';
+import useCrowdFundingContract from 'hooks/useCrowdFundingContracts';
+import { AMOY_CHAIN_ID } from '../../constants';
+import { deadlineInSeconds, positiveAmount } from '../../utils/campaign.mjs';
 
-const CreateCampain = () => {
-    const navigate = useNavigate();
-    const { contract, error } = useCrowdFundingContract();
-    const { mutateAsync: upload } = useStorageUpload();
-    const address = useAddress();
-    const { mutateAsync: createCampaign } = useContractWrite(contract, 'createCampaign');
-    const [isLoading, setIsLoading] = useState(false);
-    const [form, setForm] = useState({
-        title: '',
-        description: '',
-        target: '',
-        deadline: '',
-        image: ''
-    });
+const emptyForm = { title: '', description: '', target: '', deadline: '' };
+const imageTypes = ['JPG', 'JPEG', 'PNG', 'GIF'];
 
-    const [imageFle, setImageFile] = useState(null);
+export default function CreateCampaign() {
+  const navigate = useNavigate();
+  const address = useAddress();
+  const chainId = useChainId();
+  const { contract, isLoading, error: contractError } = useCrowdFundingContract();
+  const { mutateAsync: createCampaign } = useContractWrite(contract, 'createCampaign');
+  const { mutateAsync: upload } = useStorageUpload();
+  const [form, setForm] = useState(emptyForm);
+  const [image, setImage] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const canWrite = Boolean(address && contract && chainId === AMOY_CHAIN_ID);
 
-    const fileTypes = ["JPG", "PNG", "GIF"]
+  const handleChange = (field) => (event) => {
+    setForm({ ...form, [field]: event.target.value });
+  };
 
-    const handleImageChange = (file) => {
-        setImageFile(file);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!canWrite || submitting) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const title = form.title.trim();
+      if (!title) throw new Error('Enter a campaign title.');
+      const target = positiveAmount(form.target);
+      const deadline = deadlineInSeconds(form.deadline);
+      const [imageURI] = image ? await upload({ data: [image] }) : [];
+      try {
+        await createCampaign({ args: [address, title, target, form.description.trim(), deadline, imageURI ?? ''] });
+      } catch {
+        throw new Error('Campaign creation failed. Check your wallet and the Amoy contract.');
+      }
+      navigate('/home');
+    } catch (problem) {
+      setError(problem.message || 'Campaign creation failed.');
+    } finally {
+      setSubmitting(false);
     }
+  };
 
-    const handleFormFieldChange = (fieldName, e) => {
-        setForm({ ...form, [fieldName]: e.target.value })
-    }
-
-    const uploadImage = async () => {
-        const dataToUpload = [imageFle];
-        const uris = await upload({ data: dataToUpload });
-        console.log(uris);
-        return uris[0];
-    }
-
-    if (!address) {
-        return (
-            <MainCard title='Create Campaign'>
-                <Typography variant="h6" color={'red'}>Please connect your wallet to create campaign.</Typography>
-            </MainCard>
-        )
-    }
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setIsLoading(true);
-
-        try {
-            const imageURI = await uploadImage();
-            setForm({ ...form, image: imageURI })
-
-            const targetInWei = ethers.utils.parseEther(form.target);
-
-            //adding data to smartcontarct
-
-            console.log([
-                address,
-                form.title,
-                targetInWei,
-                form.description,
-                new Date(form.deadline).getTime(),
-                imageURI.toString()
-            ])
-            const data = await createCampaign({
-                args: [
-                    address,
-                    form.title,
-                    targetInWei,
-                    form.description,
-                    new Date(form.deadline).getTime(),
-                    imageURI.toString()
-                ]
-            });
-
-            console.log('transaction: ', data)
-            alert('new campaignn created successfully')
-            navigate('/home')
-        } catch (error) {
-            console.error(error)
-        } finally {
-            setIsLoading(false);
-        }
-    }
-
-    return (
-        <MainCard
-            title='Create Campaign'
-        >
-            <form onSubmit={handleSubmit}>
-                <Grid
-                    container
-                    spacing={1}
-                >
-                    <Grid
-                        item
-                        md={5}
-                        sm={12}
-                    >
-                        <FileUploader
-                            handleChange={handleImageChange}
-                            name='image'
-                            types={fileTypes}
-                            multiple={false}
-                        />
-                        {
-                            imageFle && (
-                                <Box sx={{ mt: 2, mb: 2}}>
-                                    <Typography>Image Preview: </Typography>
-                                    <img src={URL.createObjectURL(imageFle)} alt="" style={{width:'100%',borderRadius: '10px'}}/>
-                                </Box>
-                            )
-                        }
-                    </Grid>
-                    <Grid
-                        item
-                        md={6}
-                        sm={12}
-                    >
-                        <TextField
-                            fullWidth
-                            label="Name"
-                            variant="outlined"
-                            margin="normal"
-                            value={form.title}
-                            onChange={(e) => handleFormFieldChange('title', e)}
-                        />
-                        <TextField
-                            fullWidth
-                            label="Description"
-                            variant="outlined"
-                            margin="normal"
-                            multiline
-                            rows={4}
-                            value={form.description}
-                            onChange={(e) => handleFormFieldChange('description', e)}
-                        />
-                        <TextField
-                            fullWidth
-                            label="Target Amount (ETH)"
-                            variant="outlined"
-                            margin="normal"
-                            value={form.target}
-                            onChange={(e) => handleFormFieldChange('target', e)}
-                        />
-                        <TextField
-                            fullWidth
-                            label="Deadline"
-                            variant="outlined"
-                            margin="normal"
-                            type="date"
-                            InputLabelProps={{ shrink: true }}
-                            inputProps={{ min: moment().format('YYYY-MM-DD') }}
-                            value={form.deadline}
-                            onChange={(e) => handleFormFieldChange('deadline', e)}
-                        />
-                    </Grid>
-                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
-                        <Button
-                            type="submit"
-                            variant="contained"
-                            color="primary"
-                            disabled={isLoading}
-                        >
-                            {
-                                isLoading ? <CircularProgress size={24} /> : 'Create Campaign'
-                            }
-                        </Button>
-                        <Button
-                            variant="contained"
-                            color="warning"
-                            onClick={() => navigate('/')}
-                        >
-                            Cancel
-                        </Button>
-                    </Box>
-                </Grid>
-            </form>
-        </MainCard>
-    )
-};
-
-export default CreateCampain;
+  return (
+    <MainCard title="Create Campaign">
+      {!address && <Alert severity="info">Connect a wallet to create a campaign.</Alert>}
+      {address && chainId !== AMOY_CHAIN_ID && <Alert severity="warning">Switch your wallet to Polygon Amoy.</Alert>}
+      {isLoading && <CircularProgress size={24} />}
+      {contractError && <Alert severity="error">Could not load the Amoy contract.</Alert>}
+      {error && <Alert severity="error">{error}</Alert>}
+      <Box component="form" onSubmit={handleSubmit} sx={{ display: 'grid', gap: 2, mt: 2, maxWidth: 620 }}>
+        <TextField required label="Campaign title" value={form.title} onChange={handleChange('title')} />
+        <TextField label="Description" multiline minRows={3} value={form.description} onChange={handleChange('description')} />
+        <TextField
+          required label="Goal (test POL)" inputProps={{ inputMode: 'decimal' }}
+          value={form.target} onChange={handleChange('target')}
+        />
+        <TextField
+          required label="Deadline" type="datetime-local" InputLabelProps={{ shrink: true }}
+          value={form.deadline} onChange={handleChange('deadline')}
+        />
+        <Typography variant="body2">Campaign image (optional)</Typography>
+        <FileUploader handleChange={setImage} name="image" types={imageTypes} />
+        {image && <Typography variant="body2">{image.name}</Typography>}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button type="submit" variant="contained" disabled={!canWrite || submitting}>
+            {submitting ? 'Creating…' : 'Create campaign'}
+          </Button>
+          <Button onClick={() => navigate('/home')}>Cancel</Button>
+        </Box>
+      </Box>
+    </MainCard>
+  );
+}
