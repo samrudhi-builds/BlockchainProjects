@@ -1,0 +1,36 @@
+name: Verify crowdfunding
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Compile and test the contract on local Hardhat
+        working-directory: Crowd Funding/crowdfunding/thirdweb-contracts
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Test and build the React client
+        working-directory: Crowd Funding/crowdfunding/client
+        run: |
+          npm ci
+          npm test
+          npm run build

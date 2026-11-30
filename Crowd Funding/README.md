@@ -1,33 +1,8 @@
-# Blockchain Crowd Funding
+# Crowdfunding on Polygon Amoy
 
-## Introduction
-Welcome to the Blockchain Crowd Funding repository, a simple blockchain implementation using JavaScript. This project aims to provide a basic understanding of blockchain concepts and their applications.
+This learning project lists campaigns, lets connected wallets create campaigns, and forwards donations to campaign owners. It uses React/Vite, Thirdweb, and a Solidity contract.
 
-## Features
-- **Node Management**: The blockchain includes a simple node management system, allowing for the creation and management of nodes.
-- **Campaign Management**: The blockchain supports the creation and management of crowdfunding campaigns, allowing for the processing of donations between nodes.
-- **Block Creation**: New blocks are created and added to the blockchain as transactions are processed.
+- [Run the client](crowdfunding/client/README.md) with a public Thirdweb client ID and the address of the updated Polygon Amoy contract.
+- [Build and test the contract](crowdfunding/thirdweb-contracts/README.md) on the local Hardhat chain. The contract accepts deployment on local Hardhat and Polygon Amoy.
 
-## Getting Started
-
-### Prerequisites
-- Node.js (version 14.17.0 or higher)
-- Yarn (version 1.22.10 or higher)
-
-### Installation
-
-Clone the repository:
-```bash
-git clone https://github.com/Elysian0987/Blockchain/Crowd Funding.git
-```
-
-Install dependencies:
-```bash
-yarn install
-```
-
-## Contributing
-Contributions are welcome. Please follow the standard GitHub workflow for submitting pull requests.
-
-## License
-This project is licensed under the MIT License.
+Use a test wallet and test POL for all wallet interactions. A campaign uses seconds for its on-chain deadline. The client displays that deadline in the browser’s local time.

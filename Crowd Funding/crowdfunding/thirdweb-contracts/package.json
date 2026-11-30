@@ -1,16 +1,14 @@
 {
-  "name": "hardhat-javascript-starter",
+  "name": "crowdfunding-contracts",
+  "private": true,
   "scripts": {
-    "build": "npx thirdweb detect",
-    "deploy": "npx thirdweb deploy",
-    "publish": "npx thirdweb publish"
+    "build": "hardhat compile",
+    "test": "hardhat test"
   },
   "devDependencies": {
-    "@matterlabs/hardhat-zksync-solc": "^0.3.17",
-    "hardhat": "^2.13.0"
-  },
-  "dependencies": {
-    "@thirdweb-dev/contracts": "^3.8.0",
-    "zksync-web3": "^0.14.3"
+    "@nomiclabs/hardhat-ethers": "2.2.3",
+    "ethers": "5.8.0",
+    "hardhat": "2.30.0",
+    "solc": "0.8.17"
   }
 }
