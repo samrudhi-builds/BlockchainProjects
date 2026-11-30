@@ -1,14 +1,8 @@
-## Introduction
+# BlockchainProjects
 
-Welcome to the Blockchain repository, which contains a collection of blockchain-related projects. This repository includes the following projects:
+A collection of blockchain learning projects.
 
-- **Blockchain**: A simple blockchain implementation using JavaScript, providing a basic understanding of blockchain concepts and their applications.
-- **Crowdfunding**: A crowdfunding platform built on top of the Elysian Blockchain, allowing users to create and manage fundraising campaigns.
+- [Crowdfunding](Crowd%20Funding/README.md) is a React/Vite app and Solidity contract for creating campaigns and donating with test POL on Polygon Amoy.
+- [ChainlinkCore](https://github.com/samrudhi-builds/ChainlinkCore) is the maintained Bun console demo for block numbering, SHA-256 hashing, and chain validation. This repository keeps the [original exercise](blockchain%20Sam/Simple-blockchain/) for reference.
 
-Each project has its own detailed README file with information about its features, installation, and usage. Please navigate to the respective project folders to learn more about each one.
-
-Contributing
-Contributions to any of the projects in this repository are welcome. Please follow the standard GitHub workflow for submitting pull requests.
-
-License
-This repository and all its projects are licensed under the MIT License.
+Use a local test chain for contract tests and Polygon Amoy for the wallet demo. [Repository license](LICENSE.md).
