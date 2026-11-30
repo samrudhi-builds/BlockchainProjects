@@ -1,154 +1,112 @@
-import React, { useEffect, useState } from 'react';
-import { Grid, Typography, Avatar, CircularProgress, Paper, Box, useTheme, TextField, Button } from '@mui/material';
-import { useLocation } from 'react-router-dom';
-import { MediaRenderer } from '@thirdweb-dev/react';
-import { generateAvatarURL } from '@cfx-kit/wallet-avatar';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { MediaRenderer, useAddress, useChainId } from '@thirdweb-dev/react';
 import MainCard from 'ui-component/cards/MainCard';
 import useCrowdFundingContract from 'hooks/useCrowdFundingContracts';
-import moment from 'moment';
 import parseDonations from 'utils/parse-donations';
-import { ethers } from 'ethers';
+import { AMOY_CHAIN_ID } from '../../constants';
+import { campaignIdFromPath, parseCampaign, positiveAmount } from '../../utils/campaign.mjs';
 
-// ==============================|| CAMPAIGN DETAILS ||============================== //
-
-const CampaignDetails = () => {
-  const { state } = useLocation();
-  const theme = useTheme();
-  const { contract, isLoading, error } = useCrowdFundingContract();
+export default function CampaignDetails() {
+  const { id } = useParams();
+  const campaignId = campaignIdFromPath(id);
+  const address = useAddress();
+  const chainId = useChainId();
+  const { contract, error: contractError } = useCrowdFundingContract();
+  const [details, setDetails] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [transactionError, setTransactionError] = useState('');
   const [amount, setAmount] = useState('');
-  const [donators, setDonators] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const fetchDonations = async (pId) => {
-      try {
-        if (contract) {
-          const donations = await contract.call('getDonators', [pId]);
-          setDonators(parseDonations(donations));
-          console.log('Donations:', parseDonations(donations));
-        }
-      } catch (err) {
-        console.error('Error fetching donations:', err);
-      }
-    };
-
-    fetchDonations(state.pId);
-  }, [contract, state.pId]);
-
-  const handleDonate = async () => {
-    try {
-      console.log(contract, state.pId, amount);
-      const data = await contract.call('donateToCampaign', [state.pId], {
-        value: ethers.utils.parseEther(amount)
+    setDetails(null);
+    setLoadError(false);
+    setTransactionError('');
+    if (!contract || campaignId === null) return;
+    let active = true;
+    contract.call('getCampaign', [campaignId])
+      .then((raw) => {
+        if (active) setDetails({
+          campaign: parseCampaign(raw, campaignId),
+          donations: parseDonations([raw.donators, raw.donations])
+        });
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
       });
-      console.log('data: ', data);
+    return () => { active = false; };
+  }, [contract, campaignId, revision]);
+
+  if (campaignId === null || contractError || loadError) {
+    return (
+      <MainCard title="Campaign Details">
+        <Alert severity="error">Campaign not found or unavailable on Polygon Amoy.</Alert>
+        <Button component={Link} to="/home">Back to campaigns</Button>
+      </MainCard>
+    );
+  }
+
+  if (!details || details.campaign.pId !== campaignId) {
+    return <MainCard title="Campaign Details"><CircularProgress size={24} /></MainCard>;
+  }
+
+  const { campaign, donations } = details;
+  const ended = campaign.deadline <= Date.now();
+  const canDonate = Boolean(address && contract && chainId === AMOY_CHAIN_ID && !ended);
+
+  const handleDonate = async (event) => {
+    event.preventDefault();
+    if (!canDonate || campaign.deadline <= Date.now() || submitting) return;
+    setTransactionError('');
+    setSubmitting(true);
+    try {
+      const value = positiveAmount(amount);
+      try {
+        await contract.call('donateToCampaign', [campaignId], { value });
+      } catch {
+        throw new Error('Donation failed. Check your wallet and the campaign deadline.');
+      }
       setAmount('');
-    } catch (err) {
-      console.error('Error donating:', err);
+      setRevision((value) => value + 1);
+    } catch (problem) {
+      setTransactionError(problem.message || 'Donation failed.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (isLoading) {
-    return <CircularProgress />;
-  }
-
   return (
-    <MainCard title="Campaign Details">
-      <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
-          <MediaRenderer
-            src={state.image}
-            alt={state.title}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '8px' }}
-          />
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Paper
-            elevation={3}
-            sx={{ padding: '20px', borderRadius: '8px', borderStyle: 'dashed', borderWidth: 1.6, borderColor: theme.palette.grey[500] }}
-          >
-            <Typography variant="h5" gutterBottom>
-              {state.title}
-            </Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', marginBottom: '10px' }}>
-              <Typography variant="subtitle1" sx={{ display: 'flex', alignItems: 'center' }}>
-                Owner: <Avatar src={generateAvatarURL(state.owner)} sx={{ width: 24, height: 24, marginRight: '5px', ml: 1 }} />{' '}
-                {state.owner}
-              </Typography>
-            </Box>
-            <Typography variant="body1" gutterBottom>
-              <strong>Description:</strong> {state.description}
-            </Typography>
-            <Typography variant="body1" gutterBottom>
-              <strong>Goal:</strong> {state.target} MATIC
-            </Typography>
-            <Typography variant="body1" gutterBottom>
-              <strong>Deadline:</strong> {moment(state.deadline).format('MMMM Do YYYY, h:mm:ss a')}
-            </Typography>
-            <Typography variant="body1" gutterBottom>
-              <strong>Raised:</strong> {state.amountCollected} MATIC
-            </Typography>
-          </Paper>
-
-          {/* donations */}
-
-          <Paper
-            elevation={3}
-            sx={{
-              padding: '20px',
-              borderRadius: '8px',
-              marginTop: '20px',
-              borderStyle: 'dashed',
-              borderWidth: 1.6,
-              borderColor: theme.palette.grey[500]
-            }}
-          >
-            <Typography variant="h5" gutterBottom>
-              Donations
-            </Typography>
-            {
-              // Donations
-              donators.length > 0 ? (
-                <Grid container spacing={2}>
-                  {donators.map((donator) => (
-                    <Grid item xs={12} key={donator.donator}>
-                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        <Avatar src={generateAvatarURL(donator.donator)} sx={{ width: 24, height: 24, marginRight: '5px' }} />
-                        <Typography variant="body1">
-                          {donator.donator} donated {donator.donation} MATIC
-                        </Typography>
-                      </Box>
-                    </Grid>
-                  ))}
-                </Grid>
-              ) : (
-                <Typography>No donations yet</Typography>
-              )
-            }
-          </Paper>
-        </Grid>
-      </Grid>
-
-      <Paper>
-        <Typography>Donate to this Campaign</Typography>
-        <Box sx={{ mt: 4 }}>
-          <Typography variant="h5" gutterBottom>
-            Donate to this campaign
+    <MainCard title={campaign.title}>
+      <Stack spacing={2}>
+        <Button component={Link} to="/home" sx={{ alignSelf: 'flex-start' }}>Back to campaigns</Button>
+        {campaign.image && <MediaRenderer src={campaign.image} alt={campaign.title} style={{ maxWidth: '100%', maxHeight: 320 }} />}
+        <Typography>{campaign.description}</Typography>
+        <Typography sx={{ overflowWrap: 'anywhere' }}>Owner: {campaign.owner}</Typography>
+        <Typography>Goal: {campaign.target} test POL</Typography>
+        <Typography>Raised: {campaign.amountCollected} test POL</Typography>
+        <Typography>Deadline: {new Date(campaign.deadline).toLocaleString()}</Typography>
+        <Typography variant="h5">Donations</Typography>
+        {donations.length === 0 && <Typography>No donations yet.</Typography>}
+        {donations.map(({ donator, donation }, index) => (
+          <Typography key={donator + ':' + index} sx={{ overflowWrap: 'anywhere' }}>
+            {donator} donated {donation} test POL
           </Typography>
-          <TextField
-            label="Amount (ETH)"
-            variant="outlined"
-            fullWidth
-            margin="normal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <Button variant="contained" color="primary" fullWidth onClick={handleDonate} disabled={isLoading}>
-            {isLoading ? <CircularProgress size={24} /> : 'Donate'}
+        ))}
+        {ended && <Alert severity="info">This campaign has ended.</Alert>}
+        {!ended && !address && <Alert severity="info">Connect your wallet to donate.</Alert>}
+        {!ended && address && chainId !== AMOY_CHAIN_ID && <Alert severity="warning">Switch your wallet to Polygon Amoy.</Alert>}
+        {transactionError && <Alert severity="error">{transactionError}</Alert>}
+        <Box component="form" onSubmit={handleDonate} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <TextField required label="Amount (test POL)" inputProps={{ inputMode: 'decimal' }}
+            value={amount} onChange={(event) => setAmount(event.target.value)} disabled={!canDonate || submitting} />
+          <Button type="submit" variant="contained" disabled={!canDonate || submitting}>
+            {submitting ? 'Sending…' : 'Donate'}
           </Button>
         </Box>
-      </Paper>
+      </Stack>
     </MainCard>
   );
-};
-
-export default CampaignDetails;
+}
