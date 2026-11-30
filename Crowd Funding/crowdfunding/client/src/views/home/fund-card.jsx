@@ -1,55 +1,18 @@
-import React from 'react';
-import { Box, Card, CardActionArea, CardContent, Typography, useTheme } from '@mui/material';
+import { Card, CardActionArea, CardContent, Typography } from '@mui/material';
 import { MediaRenderer } from '@thirdweb-dev/react';
 
-const FundCard = ({ title, description, image, target, amountCollected, handleClick }) => {
-  const theme = useTheme();
+export default function FundCard({ title, description, image, target, amountCollected, handleClick }) {
   return (
-    <Card
-      sx={{
-        maxWidth: 345,
-        bgcolor: theme.palette.grey[100],
-        borderStyle: 'dashed',
-        borderWidth: 1.6,
-        borderColor: theme.palette.grey[500]
-      }}
-      onClick={handleClick}
-    >
-      <CardActionArea>
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center'
-          }}
-        >
-          <MediaRenderer
-            src={image}
-            alt={title}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover'
-            }}
-          />
-        </Box>
+    <Card variant="outlined">
+      <CardActionArea onClick={handleClick}>
+        {image && <MediaRenderer src={image} alt={title} style={{ width: '100%', maxHeight: 180, objectFit: 'cover' }} />}
         <CardContent>
-          <Typography variant="h5" component="div">
-            Name: {title}
-          </Typography>
-          <Typography variant="body2" color="textSecondary" component="p">
-            Desp: {description}
-          </Typography>
-          <Typography variant="body2" color="textPrimary">
-            Target: {target} MATIC
-          </Typography>
-          <Typography variant="body2" color="textPrimary">
-            Collected: {amountCollected} MATIC
-          </Typography>
+          <Typography variant="h5">{title}</Typography>
+          <Typography color="text.secondary">{description}</Typography>
+          <Typography>Goal: {target} test POL</Typography>
+          <Typography>Raised: {amountCollected} test POL</Typography>
         </CardContent>
       </CardActionArea>
     </Card>
   );
-};
-
-export default FundCard;
+}
